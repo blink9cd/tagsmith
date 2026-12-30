@@ -1,0 +1,149 @@
+# Declared so that `pip install .` and `pip install ".[test]"` are the only install steps
+# the README gives. With no backend named, pip falls back to an implicit setuptools it
+# fetches unasked.
+[build-system]
+# 77 is the first setuptools to accept the SPDX `license` string in [project] (PEP 639).
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tagsmith"
+version = "0.1.0"
+description = "Inspect, normalize, and safely edit an album's MP3 ID3 tags, cover art, health, and MusicBrainz identity."
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12"
+# Pinned to one exact release so every install resolves the same code.
+# mutagen license read from package metadata when pinned: GPL-2.0-or-later.
+# pillow license read from package metadata when pinned: MIT-CMU.
+# numpy license read from package metadata when pinned: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0.
+dependencies = [
+  # Reads and writes ID3 tags and frame payloads.
+  "mutagen==1.48.1",
+  # Decodes, squares, and compares cover images for the art half (tagsmith art).
+  "pillow==13.0.0",
+  # Computes FFT and spectral correlation for health checks (tagsmith health).
+  "numpy==2.5.2",
+]
+
+[project.optional-dependencies]
+# Property-based test library, pinned to the release used during verification.
+test = ["hypothesis==6.165.10"]
+
+# Where the shared libraries the tools import live, read by tagsmith_project/ at the
+# start of every entry file and put on sys.path in this order.
+[tool.tagsmith]
+shared_libraries = [
+  "album_kit",
+  "run_lock",
+  "library_walk",
+  "stdio_utf8",
+  "bounded_fetch",
+  "bounded_run",
+  "identify_kit",
+  "cover_art",
+  "help_formatter",
+  "dock_kit",
+  "atomic_write",
+  "os_schedule_gen",
+  "launchd_agent",
+  "inkscape_locate",
+  "swift_gate",
+  "pyproject_config",
+  "venv_prune",
+  "nested_checkout",
+  "signed_app",
+]
+
+[tool.setuptools]
+# Deliberately empty. Every tool is run directly and puts its own sibling folders on
+# sys.path, so installing this distribution installs its metadata and dependencies only.
+packages = []
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "PGH003", "PGH004", "D"]
+ignore = ["D401"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"**/test_*.py" = ["D"]
+
+[tool.mypy]
+python_version = "3.12"
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+mypy_path = [
+  "$MYPY_CONFIG_FILE_DIR/album_kit",
+  "$MYPY_CONFIG_FILE_DIR/album_kit/src",
+  "$MYPY_CONFIG_FILE_DIR/run_lock",
+  "$MYPY_CONFIG_FILE_DIR/library_walk",
+  "$MYPY_CONFIG_FILE_DIR/stdio_utf8",
+  "$MYPY_CONFIG_FILE_DIR/bounded_fetch",
+  "$MYPY_CONFIG_FILE_DIR/bounded_run",
+  "$MYPY_CONFIG_FILE_DIR/bounded_run/src",
+  "$MYPY_CONFIG_FILE_DIR/identify_kit",
+  "$MYPY_CONFIG_FILE_DIR/identify_kit/src",
+  "$MYPY_CONFIG_FILE_DIR/cover_art",
+  "$MYPY_CONFIG_FILE_DIR/cover_art/src",
+  "$MYPY_CONFIG_FILE_DIR/help_formatter",
+  "$MYPY_CONFIG_FILE_DIR/dock_kit",
+  "$MYPY_CONFIG_FILE_DIR/dock_kit/src",
+  "$MYPY_CONFIG_FILE_DIR/atomic_write",
+  "$MYPY_CONFIG_FILE_DIR/os_schedule_gen",
+  "$MYPY_CONFIG_FILE_DIR/os_schedule_gen/src",
+  "$MYPY_CONFIG_FILE_DIR/launchd_agent",
+  "$MYPY_CONFIG_FILE_DIR/launchd_agent/src",
+  "$MYPY_CONFIG_FILE_DIR/inkscape_locate",
+  "$MYPY_CONFIG_FILE_DIR/swift_gate",
+  "$MYPY_CONFIG_FILE_DIR/swift_gate/src",
+  "$MYPY_CONFIG_FILE_DIR/pyproject_config",
+  "$MYPY_CONFIG_FILE_DIR/pyproject_config/src",
+  "$MYPY_CONFIG_FILE_DIR/venv_prune",
+  "$MYPY_CONFIG_FILE_DIR/nested_checkout",
+  "$MYPY_CONFIG_FILE_DIR/signed_app",
+  "$MYPY_CONFIG_FILE_DIR/signed_app/src",
+  "$MYPY_CONFIG_FILE_DIR/signed_app/tests",
+  "$MYPY_CONFIG_FILE_DIR/live_pid_guard",
+  "$MYPY_CONFIG_FILE_DIR/html_page",
+  "$MYPY_CONFIG_FILE_DIR/tool_subdirs",
+  "$MYPY_CONFIG_FILE_DIR/status_report",
+  "$MYPY_CONFIG_FILE_DIR/tagsmith_project",
+  "$MYPY_CONFIG_FILE_DIR/tagsmith_project/src",
+  "$MYPY_CONFIG_FILE_DIR/album",
+  "$MYPY_CONFIG_FILE_DIR/album/src",
+  "$MYPY_CONFIG_FILE_DIR/album/tests",
+  "$MYPY_CONFIG_FILE_DIR/sweep",
+  "$MYPY_CONFIG_FILE_DIR/sweep/src",
+  "$MYPY_CONFIG_FILE_DIR/art",
+  "$MYPY_CONFIG_FILE_DIR/art/src",
+  "$MYPY_CONFIG_FILE_DIR/art/samples",
+  "$MYPY_CONFIG_FILE_DIR/art/tests",
+  "$MYPY_CONFIG_FILE_DIR/art_sweep",
+  "$MYPY_CONFIG_FILE_DIR/art_sweep/src",
+  "$MYPY_CONFIG_FILE_DIR/fix",
+  "$MYPY_CONFIG_FILE_DIR/fix/src",
+  "$MYPY_CONFIG_FILE_DIR/fix/tests",
+  "$MYPY_CONFIG_FILE_DIR/health",
+  "$MYPY_CONFIG_FILE_DIR/health/src",
+  "$MYPY_CONFIG_FILE_DIR/health/tests",
+  "$MYPY_CONFIG_FILE_DIR/identify",
+  "$MYPY_CONFIG_FILE_DIR/identify/src",
+  "$MYPY_CONFIG_FILE_DIR/identify/tests",
+  "$MYPY_CONFIG_FILE_DIR/identify_sweep",
+  "$MYPY_CONFIG_FILE_DIR/identify_sweep/src",
+  "$MYPY_CONFIG_FILE_DIR/dock",
+  "$MYPY_CONFIG_FILE_DIR/dock/src",
+  "$MYPY_CONFIG_FILE_DIR/dock/tests",
+]
+
+[tool.swift_gate]
+macos_floor = "14"
+exclude = [
+  "dock_kit/app/Sources/DockLive",
+  "dock_kit/app/Sources/dock-kit-app",
+]

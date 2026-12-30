@@ -1,0 +1,32 @@
+# album_kit: shared album-run, file-safety, state, and deletion primitives for album tools.
+# Each table below is restated because the gate tools read only the NEAREST pyproject.toml,
+# so the root's setting does not reach here.
+
+[tool.ruff]
+# extend re-applies the root's pinned [tool.ruff.lint] at the ruff layer itself; declared
+# before target-version because ruff merges extend first.
+extend = "../pyproject.toml"
+target-version = "py312"
+
+[tool.mypy]
+# Held to Python 3.12: mypy reads only this key for the version floor.
+python_version = "3.12"
+# Re-declared, not inherited: mypy resolves [tool.mypy] from the nearest pyproject.toml.
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+mypy_path = [
+  "$MYPY_CONFIG_FILE_DIR/../stdio_utf8",
+  "$MYPY_CONFIG_FILE_DIR/../run_lock",
+  "$MYPY_CONFIG_FILE_DIR/../library_walk",
+  "$MYPY_CONFIG_FILE_DIR/../atomic_write",
+  "$MYPY_CONFIG_FILE_DIR/../html_page",
+  "$MYPY_CONFIG_FILE_DIR/../help_formatter",
+  "$MYPY_CONFIG_FILE_DIR/../bounded_run",
+  "$MYPY_CONFIG_FILE_DIR/../live_pid_guard",
+]
+
+[tool.pyproject_shadow]
+# ruff.lint.select is re-applied by [tool.ruff].extend above, but pyproject_shadow's guard
+# is presence-only, so it cannot see through extend; re-declaring the list would be a
+# second copy that drifts from the root's.
+allow_shadow = ["ruff.lint.select"]

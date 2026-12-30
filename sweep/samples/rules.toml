@@ -1,0 +1,18 @@
+schema = 1
+
+[fields]
+keep = ["COMM:eng:MyNotes", "TCOM"]
+remove = ["TENC", "TSSE", "PRIV:*", "TXXX:Encoder"]
+
+[[fields.remove_if]]
+key = "COMM"
+pattern = "(?i)^ripped by "
+
+[characters]
+preset = "keys_only"
+compatibility = "fix"
+curly_quotes = "fix"
+dashes_ellipsis = "fix"
+invisible = "fix"
+accents = "fix"
+keep_values = []

@@ -1,0 +1,983 @@
+{
+  "name": "tagsmith",
+  "action_title": "Tagsmith: Fix album",
+  "accepts": {
+    "folders": true,
+    "extensions": [],
+    "expand": "albums",
+    "album_extensions": [".mp3"],
+    "library_setting": "library_path"
+  },
+  "actions": {
+    "run": {
+      "label": "Fix album",
+      "again_label": "Fix album again",
+      "command": ["{python}", "./dock.py", "--dispatch", "run", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 1800,
+      "summary": {
+        "pattern": "^tags changed (?P<tags>\\d+) · art changed (?P<art>\\d+) · errors (?P<errors>\\d+) · shrink (?P<shrink>\\d+) · square (?P<square>\\d+) · square big (?P<square_big>\\d+) · proposed (?P<proposed>\\d+) · proposed big (?P<proposed_big>\\d+) · no cover found (?P<not_found>\\d+) · shared (?P<shared>\\d+) · shared small (?P<shared_small>\\d+) · shared small unfound (?P<shared_small_unfound>\\d+) · coverless (?P<coverless>\\d+)(?: · small unfound (?P<small_unfound>\\d+))?(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?(?: · result (?P<result>.+))?$",
+        "sums": {"look": ["errors", "square", "square_big", "proposed", "proposed_big", "not_found", "shared", "shared_small", "shared_small_unfound", "small_unfound"]},
+        "defaults": {"small_unfound": "0", "undo_tags": "0", "undo_art": "0", "undo_identify": "0", "result": "Finished"},
+        "template": "{result}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|Finding a cover|(?:tags|art): track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "record": {"pattern": "^record: (?P<dir>\\.tagsmith/fix/[^/\\s]+)/", "file": "record.json"},
+      "tracks": {
+        "schema": {"field": "schema", "equals": 1},
+        "list": "tracks", "name": "path", "outcome": "outcome", "unreached": "outcome",
+        "details": [["Tags", "tags"], ["Art", "art"]],
+        "changes": "changes", "run_notes": "notes", "run_errors": "step_errors",
+        "look_if_nonempty": [],
+        "outcomes": {"changed": "done", "unchanged": "quiet", "not reached": "quiet", "error": "look"},
+        "reasons": [{"path": "", "text": "{error}"}]
+      },
+      "media": {"before": "media.before", "after": "media.after", "unchanged_label": "Picture unchanged"},
+      "callouts": [
+        {"field": "square", "tone": "review", "action": "square", "text": "Optional: the cover is {off_square_text} off square. Square cover trims it", "fallback_text": "Optional: the cover is off square. Square cover trims it"},
+        {"field": "square_big", "tone": "review", "action": "square-center", "text": "Embedded cover is {off_square_text} off square: pick Center crop or Split below", "fallback_text": "Embedded cover is off square: pick Center crop or Split below"},
+        {"field": "proposed", "tone": "review", "action": "use-cover", "text": "Found a cover: Use this cover applies it"},
+        {"field": "proposed_big", "tone": "review", "action": "use-cover-center", "text": "Found an off-square cover: pick Found, center crop or Found, split below"},
+        {"field": "not_found", "tone": "review", "text": "No cover found: use Choose cover… to pick an image file"},
+        {"field": "shared", "tone": "review", "action": "use-shared-cover", "text": "Tracks disagree on their cover: Use shared cover unifies them"},
+        {"field": "shared_small", "tone": "review", "text": "Shared cover is below minimum size: the found cover can replace it"},
+        {"field": "shared_small_unfound", "tone": "review", "text": "Shared cover is below minimum size, and no better one was found"},
+        {"field": "small_unfound", "tone": "review", "text": "Embedded cover is below minimum size, and no better one was found: use Choose cover… to pick a larger image"},
+        {"field": "errors", "tone": "review", "text": "{errors} {errors:error|errors}: see details below"},
+        {"field": "shrink", "tone": "info", "action": "shrink", "text": "Cover is over the size limit: Shrink cover can reduce it (optional)"}
+      ],
+      "pictures": [
+        {"label": "Found cover", "files": [".tagsmith-art/.proposal/proposal.jpg", ".tagsmith-art/.proposal/proposal.png"], "action": "use-cover"},
+        {"label": "Found, center crop", "files": [".tagsmith-art/.proposal/proposal-center.jpg", ".tagsmith-art/.proposal/proposal-center.png"], "action": "use-cover-center"},
+        {"label": "Found, split", "files": [".tagsmith-art/.proposal/proposal-split.jpg", ".tagsmith-art/.proposal/proposal-split.png"], "action": "use-cover-split"},
+        {"label": "Center crop", "files": [".tagsmith-art/.previews/proposal-center.jpg", ".tagsmith-art/.previews/proposal-center.png"], "action": "square-center"},
+        {"label": "Split", "files": [".tagsmith-art/.previews/proposal-split.jpg", ".tagsmith-art/.previews/proposal-split.png"], "action": "square-split"}
+      ]
+    },
+    "choose-cover": {
+      "label": "Choose cover…",
+      "symbol": "photo.badge.plus",
+      "group": "Cover",
+      "group_symbol": "photo",
+      "pick_file": {
+        "extensions": ["jpg", "jpeg", "png"],
+        "prompt": "Choose cover image"
+      },
+      "command": ["{python}", "./dock.py", "--dispatch", "choose-cover", "--item", "{item}", "--file", "{file}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?(?: · previews (?P<previews>\\d+))?$",
+        "sums": {"look": ["errors", "previews"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0", "previews": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Use {file_name} as the cover for {item_name}? Every track's cover and folder.jpg are replaced with it; Undo art reverses it.",
+      "offer_without_record": true, "offered_on": "*",
+      "callouts": [
+        {"field": "previews", "tone": "review", "action": "choose-cover-center", "text": "Chosen cover is far from square: pick Center crop or Split below"}
+      ],
+      "pictures": [
+        {"label": "Center crop", "files": [".tagsmith-art/.previews/proposal-center.jpg", ".tagsmith-art/.previews/proposal-center.png"], "action": "choose-cover-center"},
+        {"label": "Split", "files": [".tagsmith-art/.previews/proposal-split.jpg", ".tagsmith-art/.previews/proposal-split.png"], "action": "choose-cover-split"}
+      ]
+    },
+    "shrink": {
+      "label": "Shrink cover",
+      "symbol": "arrow.down.right.and.arrow.up.left",
+      "group": "Cover",
+      "command": ["{python}", "./dock.py", "--dispatch", "shrink", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Shrink the cover of {item_name} to the size limit? Every track's cover and folder.jpg are rewritten; Undo art reverses it.",
+      "offered_on": ["run"],
+      "offer_when": {"field": "shrink", "above": 0, "reason": "The cover is within the size limit", "because": [{"field": "coverless", "above": 0, "reason": "No cover to change"}]}
+    },
+    "square": {
+      "label": "Square cover",
+      "symbol": "square.dashed",
+      "group": "Cover",
+      "command": ["{python}", "./dock.py", "--dispatch", "square", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Square the cover of {item_name}? Every track's cover and folder.jpg are rewritten; Undo art reverses it.",
+      "offered_on": ["run"],
+      "offer_when": {"field": "square", "above": 0, "reason": "The cover is square, or needs a crop choice", "because": [{"field": "coverless", "above": 0, "reason": "No cover to change"}]}
+    },
+    "use-shared-cover": {
+      "label": "Use shared cover",
+      "symbol": "square.on.square",
+      "group": "Cover",
+      "command": ["{python}", "./dock.py", "--dispatch", "use-shared-cover", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Put the cover most tracks share on every track of {item_name}? Tracks without it get it, and folder.jpg too; Undo art reverses it.",
+      "offered_on": ["run"],
+      "offer_when": {
+        "field": "shared", "above": 0, "reason": "Every track has the same cover",
+        "because": [
+          {"field": "shared_small_unfound", "above": 0, "reason": "The shared cover is too small, and none was found"},
+          {"field": "shared_small", "above": 0, "reason": "The shared cover is too small; use the found one"},
+          {"field": "coverless", "above": 0, "reason": "No cover to change"}
+        ]
+      }
+    },
+    "use-track-cover": {
+      "label": "Use track's cover…",
+      "symbol": "music.note",
+      "group": "Cover",
+      "pick_file": {
+        "extensions": ["mp3"],
+        "prompt": "Choose a track whose cover to use",
+        "in_item": true
+      },
+      "command": ["{python}", "./dock.py", "--dispatch", "use-track-cover", "--item", "{item}", "--file", "{file}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Use the cover from {file_name} on every track of {item_name}? Every track's cover and folder.jpg are replaced with it; Undo art reverses it.",
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "find-cover": {
+      "label": "Search for cover",
+      "symbol": "magnifyingglass",
+      "group": "Cover",
+      "command": ["{python}", "./dock.py", "--dispatch", "find-cover", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^proposed (?P<proposed>\\d+) · proposed big (?P<proposed_big>\\d+) · not found (?P<not_found>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["proposed", "proposed_big", "not_found"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{proposed} proposed, {proposed_big} off-square, {not_found} not found"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "offer_without_record": true, "offered_on": "*",
+      "callouts": [
+        {"field": "proposed", "tone": "review", "action": "use-cover", "text": "Found a cover: Use this cover applies it"},
+        {"field": "proposed_big", "tone": "review", "action": "use-cover-center", "text": "Found an off-square cover: pick Found, center crop or Found, split below"},
+        {"field": "not_found", "tone": "review", "text": "No cover found: use Choose cover… to pick an image file"}
+      ],
+      "pictures": [
+        {"label": "Found cover", "files": [".tagsmith-art/.proposal/proposal.jpg", ".tagsmith-art/.proposal/proposal.png"], "action": "use-cover"},
+        {"label": "Found, center crop", "files": [".tagsmith-art/.proposal/proposal-center.jpg", ".tagsmith-art/.proposal/proposal-center.png"], "action": "use-cover-center"},
+        {"label": "Found, split", "files": [".tagsmith-art/.proposal/proposal-split.jpg", ".tagsmith-art/.proposal/proposal-split.png"], "action": "use-cover-split"}
+      ]
+    },
+    "undo-art": {
+      "label": "Undo art",
+      "symbol": "arrow.uturn.backward",
+      "group": "Undo",
+      "group_symbol": "arrow.uturn.backward",
+      "command": ["{python}", "./dock.py", "--dispatch", "undo-art", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^undone (?P<undone>\\d+) · unchanged (?P<unchanged>\\d+) · already undone (?P<already>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{undone} {undone:track|tracks} restored, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "tracks": {
+        "schema": {"field": "schema", "equals": 1},
+        "list": "tracks", "name": "path", "outcome": "after.status", "unreached": "after",
+        "details": [],
+        "look_if_nonempty": [],
+        "outcomes": {"changed": "done", "unchanged": "quiet", "error": "look"},
+        "reasons": [{"path": "after", "text": "{error}"}]
+      },
+      "media": {"before": "undo_media.before", "after": "undo_media.after"},
+      "confirm": "Undo the newest art change on {item_name}? The cover, its metadata, and folder.jpg go back to how they were before it.",
+      "offer_without_record": true, "offered_on": "*",
+      "offer_when": {
+        "field": "undo_art", "above": 0, "reason": "Nothing to undo in the art",
+        "because": [
+          {"field": "undo_tags", "above": 0, "reason": "Undo tags first"},
+          {"field": "undo_identify", "above": 0, "reason": "Undo identify first"}
+        ]
+      }
+    },
+    "undo-tags": {
+      "label": "Undo tags",
+      "symbol": "arrow.uturn.backward.circle",
+      "group": "Undo",
+      "command": ["{python}", "./dock.py", "--dispatch", "undo-tags", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^undone (?P<undone>\\d+) · unchanged (?P<unchanged>\\d+) · already undone (?P<already>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{undone} {undone:track|tracks} restored, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "tracks": {
+        "schema": {"field": "schema", "equals": 1},
+        "list": "tracks", "name": "path", "outcome": "after.status", "unreached": "after",
+        "details": [],
+        "look_if_nonempty": [],
+        "outcomes": {"changed": "done", "unchanged": "quiet", "error": "look"},
+        "reasons": [{"path": "after", "text": "{error}"}]
+      },
+      "confirm": "Undo the newest tag change on {item_name}? Each track's tags go back to how they were before it.",
+      "offer_without_record": true, "offered_on": "*",
+      "offer_when": {
+        "field": "undo_tags", "above": 0, "reason": "Nothing to undo in the tags",
+        "because": [
+          {"field": "undo_art", "above": 0, "reason": "Undo art first"},
+          {"field": "undo_identify", "above": 0, "reason": "Undo identify first"}
+        ]
+      }
+    },
+    "undo-track-tags": {
+      "label": "Undo track tags…",
+      "symbol": "arrow.uturn.backward.circle",
+      "group": "Undo",
+      "pick_file": {
+        "extensions": ["mp3"],
+        "prompt": "Choose a track to undo tags on",
+        "in_item": true
+      },
+      "command": ["{python}", "./dock.py", "--dispatch", "undo-track-tags", "--item", "{item}", "--file", "{file}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^undone (?P<undone>\\d+) · unchanged (?P<unchanged>\\d+) · already undone (?P<already>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{undone} {undone:track|tracks} restored, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "tracks": {
+        "schema": {"field": "schema", "equals": 1},
+        "list": "tracks", "name": "path", "outcome": "after.status", "unreached": "after",
+        "details": [],
+        "look_if_nonempty": [],
+        "outcomes": {"changed": "done", "unchanged": "quiet", "error": "look"},
+        "reasons": [{"path": "after", "text": "{error}"}]
+      },
+      "confirm": "Undo the newest tag change on {file_name} in {item_name}? Only that track's tags go back to how they were before it.",
+      "offer_without_record": true, "offered_on": "*",
+      "offer_when": {
+        "field": "undo_tags", "above": 0, "reason": "Nothing to undo in the tags",
+        "because": [
+          {"field": "undo_art", "above": 0, "reason": "Undo art first"},
+          {"field": "undo_identify", "above": 0, "reason": "Undo identify first"}
+        ]
+      }
+    },
+    "health-undo-gain-album": {
+      "label": "Undo album gain",
+      "symbol": "arrow.uturn.backward",
+      "group": "Undo",
+      "command": ["{python}", "./dock.py", "--dispatch", "health-undo-gain-album", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^undone (?P<undone>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{undone} undone, {unchanged} unchanged, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Undo the latest MP3Gain loudness adjustment on {item_name}?",
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "health-undo-genres-album": {
+      "label": "Undo genre map",
+      "symbol": "arrow.uturn.backward",
+      "group": "Undo",
+      "command": ["{python}", "./dock.py", "--dispatch", "health-undo-genres-album", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^undone (?P<undone>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{undone} undone, {unchanged} unchanged, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Undo the latest genre map rewrite on {item_name}? Each track's raw tags go back to how they were before it.",
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "undo-identify": {
+      "label": "Undo identify",
+      "symbol": "arrow.uturn.backward.square",
+      "group": "Undo",
+      "command": ["{python}", "./dock.py", "--dispatch", "undo-identify", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^undone (?P<undone>\\d+) · unchanged (?P<unchanged>\\d+) · already undone (?P<already>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{undone} {undone:track|tracks} restored, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "tracks": {
+        "schema": {"field": "schema", "equals": 1},
+        "list": "tracks", "name": "path", "outcome": "after.status", "unreached": "after",
+        "details": [],
+        "look_if_nonempty": [],
+        "outcomes": {"changed": "done", "unchanged": "quiet", "error": "look"},
+        "reasons": [{"path": "after", "text": "{error}"}]
+      },
+      "confirm": "Undo the newest identify change on {item_name}? Each track's tags go back to how they were before it.",
+      "offer_without_record": true, "offered_on": "*",
+      "offer_when": {
+        "field": "undo_identify", "above": 0, "reason": "Nothing to undo in identify",
+        "because": [
+          {"field": "undo_tags", "above": 0, "reason": "Undo tags first"},
+          {"field": "undo_art", "above": 0, "reason": "Undo art first"}
+        ]
+      }
+    },
+    "scan-album": {
+      "label": "Scan album",
+      "symbol": "doc.text.magnifyingglass",
+      "group": "More",
+      "group_symbol": "ellipsis.circle",
+      "subgroup": "Inspect",
+      "command": ["{python}", "./dock.py", "--dispatch", "scan-album", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 300,
+      "summary": {
+        "pattern": "^tags dirty (?P<tags_dirty>\\d+) · art findings (?P<art_findings>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["tags_dirty", "art_findings"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{tags_dirty} dirty {tags_dirty:track|tracks}, {art_findings} art {art_findings:finding|findings}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 60},
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "health-scan-album": {
+      "label": "Health scan",
+      "symbol": "stethoscope",
+      "group": "More",
+      "subgroup": "Inspect",
+      "command": ["{python}", "./dock.py", "--dispatch", "health-scan-album", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^albums (?P<albums>\\d+) · corrupt (?P<corrupt>\\d+) · fake320 (?P<fake320>\\d+) · gain (?P<gain>\\d+) · duplicates (?P<duplicates>\\d+) · genres (?P<genres>\\d+) · unmapped (?P<unmapped>\\d+)(?: · errors (?P<errors>\\d+))?(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["corrupt", "fake320", "gain", "duplicates", "unmapped", "errors"]},
+        "defaults": {"errors": "0", "undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{corrupt} corrupt, {fake320} fake320, {gain} gain, {unmapped} unmapped, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 60},
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "identify-album": {
+      "label": "Identify album",
+      "symbol": "waveform.badge.magnifyingglass",
+      "group": "More",
+      "subgroup": "Identify",
+      "command": ["{python}", "./dock.py", "--dispatch", "identify-album", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^candidates (?P<candidates>\\d+) · auto-pick (?P<auto_pick>\\d+) · degraded (?P<degraded>\\d+)(?: · review (?P<review>\\d+))?(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["degraded", "review"]},
+        "defaults": {"review": "0", "undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{candidates} {candidates:candidate|candidates}, {auto_pick} auto-pick, {degraded} degraded, {review} review"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "review-identify": {
+      "label": "Review match…",
+      "symbol": "checklist",
+      "group": "More",
+      "subgroup": "Identify",
+      "command": ["{python}", "./dock.py", "--dispatch", "review-identify", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 3600,
+      "summary": {
+        "pattern": "^identify review: applied (?P<applied>\\d+) · dismissed (?P<dismissed>\\d+) · remaining (?P<remaining>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["remaining"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{applied} applied, {dismissed} dismissed, {remaining} remaining"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 30},
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "health-gain-album": {
+      "label": "Fix album gain",
+      "symbol": "waveform",
+      "group": "More",
+      "subgroup": "Health",
+      "command": ["{python}", "./dock.py", "--dispatch", "health-gain-album", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^changed (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {unchanged} unchanged, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Apply clip-guarded MP3Gain album loudness to {item_name}? Undo album gain reverses it.",
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "health-genres-album": {
+      "label": "Apply genre map",
+      "symbol": "tag.fill",
+      "group": "More",
+      "subgroup": "Health",
+      "command": ["{python}", "./dock.py", "--dispatch", "health-genres-album", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^changed (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {unchanged} unchanged, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Rewrite matching genres in {item_name} using [genres.map] from rules.toml? Raw tag backups are saved for lossless undo.",
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "prune-backups": {
+      "label": "Prune old backups",
+      "symbol": "scissors",
+      "group": "More",
+      "subgroup": "Backups",
+      "command": ["{python}", "./dock.py", "--dispatch", "prune-backups", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 300,
+      "summary": {
+        "pattern": "^removed (?P<removed>\\d+) · kept (?P<kept>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{removed} removed, {kept} kept, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 60},
+      "confirm": "Prune old backups for {item_name}? Only undone or unfinished runs and orphaned fix records are removed; active Undo backups stay.",
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "clear-backups": {
+      "label": "Clear backups",
+      "symbol": "trash",
+      "group": "More",
+      "subgroup": "Backups",
+      "command": ["{python}", "./dock.py", "--dispatch", "clear-backups", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 300,
+      "summary": {
+        "pattern": "^cleared (?P<cleared>\\d+) · refused (?P<refused>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["refused", "errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{cleared} {cleared:folder|folders} cleared, {refused} refused, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 60},
+      "confirm": "Clear all tag, art, and identify backups for {item_name}? Undo will no longer work on {item_name}, and its Fix album row details and pictures will be discarded.",
+      "offer_without_record": true, "offered_on": "*"
+    },
+    "use-cover": {
+      "label": "Use this cover",
+      "command": ["{python}", "./dock.py", "--dispatch", "use-cover", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Use the found cover on {item_name}? Every track's cover and folder.jpg are replaced with it; Undo art reverses it.",
+      "offer_without_record": true, "offered_on": ["run", "find-cover"],
+      "offer_when": {"field": "proposed", "above": 0, "reason": "No cover was found in this run"}
+    },
+    "use-cover-center": {
+      "label": "Use center crop",
+      "command": ["{python}", "./dock.py", "--dispatch", "use-cover-center", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Use the found cover's center crop on {item_name}? Every track's cover and folder.jpg are replaced with it; Undo art reverses it.",
+      "offer_without_record": true, "offered_on": ["run", "find-cover"],
+      "offer_when": {"field": "proposed_big", "above": 0, "reason": "No cover far from square was found in this run"}
+    },
+    "use-cover-split": {
+      "label": "Use split",
+      "command": ["{python}", "./dock.py", "--dispatch", "use-cover-split", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Use the found cover's split crop on {item_name}? Every track's cover and folder.jpg are replaced with it; Undo art reverses it.",
+      "offer_without_record": true, "offered_on": ["run", "find-cover"],
+      "offer_when": {"field": "proposed_big", "above": 0, "reason": "No cover far from square was found in this run"}
+    },
+    "choose-cover-center": {
+      "label": "Use center crop",
+      "command": ["{python}", "./dock.py", "--dispatch", "choose-cover-center", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Use the chosen cover's center crop on {item_name}? Every track's cover and folder.jpg are replaced with it; Undo art reverses it.",
+      "offer_without_record": true, "offered_on": ["choose-cover"],
+      "offer_when": {"field": "previews", "above": 0, "reason": "No off-square chosen cover is waiting for a crop choice"}
+    },
+    "choose-cover-split": {
+      "label": "Use split",
+      "command": ["{python}", "./dock.py", "--dispatch", "choose-cover-split", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Use the chosen cover's split crop on {item_name}? Every track's cover and folder.jpg are replaced with it; Undo art reverses it.",
+      "offer_without_record": true, "offered_on": ["choose-cover"],
+      "offer_when": {"field": "previews", "above": 0, "reason": "No off-square chosen cover is waiting for a crop choice"}
+    },
+    "square-center": {
+      "label": "Use center crop",
+      "command": ["{python}", "./dock.py", "--dispatch", "square-center", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Square the cover of {item_name} by its center crop? Every track's cover and folder.jpg are rewritten; Undo art reverses it.",
+      "offered_on": ["run"],
+      "offer_when": {"field": "square_big", "above": 0, "reason": "The cover is not far from square"}
+    },
+    "square-split": {
+      "label": "Use split",
+      "command": ["{python}", "./dock.py", "--dispatch", "square-split", "--item", "{item}", "{settings}"],
+      "timeout_seconds": 600,
+      "summary": {
+        "pattern": "^(?:changed|would change) (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)(?: · undo tags (?P<undo_tags>\\d+) · undo art (?P<undo_art>\\d+))?(?: · undo identify (?P<undo_identify>\\d+))?$",
+        "sums": {"look": ["errors"]},
+        "defaults": {"undo_tags": "0", "undo_art": "0", "undo_identify": "0"},
+        "template": "{changed} changed, {errors} {errors:error|errors}"
+      },
+      "progress": {"pattern": "^(?P<line>Checking the cover|Preparing the cover|track (?P<done>\\d+) of (?P<total>\\d+))$", "template": "{line}"},
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "media": {"before": "media.before", "after": "media.after"},
+      "confirm": "Square the cover of {item_name} by the split crop? Every track's cover and folder.jpg are rewritten; Undo art reverses it.",
+      "offered_on": ["run"],
+      "offer_when": {"field": "square_big", "above": 0, "reason": "The cover is not far from square"}
+    },
+    "sweep": {
+      "label": "Sweep tags",
+      "symbol": "tag",
+      "group": "Library",
+      "group_symbol": "books.vertical",
+      "subgroup": "Sweep",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "sweep", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^visited (?P<visited>\\d+) · skipped clean (?P<clean>\\d+)(?: · held back (?P<held>\\d+))? · skipped done (?P<done>\\d+) · skipped linked (?P<linked>\\d+) · remaining (?P<remaining>\\d+) · stop (?P<stop>\\S+)$",
+        "sums": {"look": ["remaining"]},
+        "template": "{visited} {visited:album|albums} visited, {remaining} remaining"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Sweep the music library for tag fixes? This may take a while."
+    },
+    "art-sweep": {
+      "label": "Sweep art",
+      "symbol": "photo.on.rectangle",
+      "group": "Library",
+      "subgroup": "Sweep",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "art-sweep", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^visited (?P<visited>\\d+) · skipped clean (?P<clean>\\d+)(?: · held back (?P<held>\\d+))? · skipped done (?P<done>\\d+) · skipped linked (?P<linked>\\d+) · remaining (?P<remaining>\\d+) · stop (?P<stop>\\S+)$",
+        "sums": {"look": ["remaining"]},
+        "template": "{visited} {visited:album|albums} visited, {remaining} remaining"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Sweep the music library for safe, picture-unchanged art fixes? This may take a while."
+    },
+    "art-sweep-find": {
+      "label": "Find missing covers",
+      "symbol": "magnifyingglass",
+      "group": "Library",
+      "subgroup": "Sweep",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "art-sweep-find", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^proposed (?P<proposed>\\d+) · not needed (?P<not_needed>\\d+) · nothing found (?P<nothing_found>\\d+) · failed (?P<failed>\\d+) · skipped done (?P<done>\\d+) · skipped linked (?P<linked>\\d+) · remaining (?P<remaining>\\d+) · stop (?P<stop>\\S+)$",
+        "sums": {"look": ["proposed", "failed", "remaining"]},
+        "template": "{proposed} proposed, {nothing_found} not found, {failed} failed, {remaining} remaining"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Search online sources for missing covers across the music library? This writes cover proposals only and does not modify MP3 files."
+    },
+    "restart-sweep": {
+      "label": "Restart tag sweep",
+      "symbol": "arrow.counterclockwise",
+      "group": "Library",
+      "subgroup": "Sweep",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "restart-sweep", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^visited (?P<visited>\\d+) · skipped clean (?P<clean>\\d+)(?: · held back (?P<held>\\d+))? · skipped done (?P<done>\\d+) · skipped linked (?P<linked>\\d+) · remaining (?P<remaining>\\d+) · stop (?P<stop>\\S+)$",
+        "sums": {"look": ["remaining"]},
+        "template": "{visited} {visited:album|albums} visited, {remaining} remaining"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Restart the tag sweep from the beginning across the music library? Prior tag sweep progress is reset and every album is checked again."
+    },
+    "restart-art-sweep": {
+      "label": "Restart art sweep",
+      "symbol": "arrow.counterclockwise.circle",
+      "group": "Library",
+      "subgroup": "Sweep",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "restart-art-sweep", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^visited (?P<visited>\\d+) · skipped clean (?P<clean>\\d+)(?: · held back (?P<held>\\d+))? · skipped done (?P<done>\\d+) · skipped linked (?P<linked>\\d+) · remaining (?P<remaining>\\d+) · stop (?P<stop>\\S+)$",
+        "sums": {"look": ["remaining"]},
+        "template": "{visited} {visited:album|albums} visited, {remaining} remaining"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Restart the art sweep from the beginning across the music library? Prior art sweep progress is reset and every album is checked again."
+    },
+    "scan-library-tags": {
+      "label": "Scan library tags",
+      "symbol": "doc.text.magnifyingglass",
+      "group": "Library",
+      "subgroup": "Scan",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "scan-library-tags", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^albums (?P<albums>\\d+) · dirty albums (?P<dirty_albums>\\d+) · skipped (?P<skipped>\\d+) · tracks (?P<tracks>\\d+) · dirty tracks (?P<dirty_tracks>\\d+) · errors (?P<errors>\\d+)$",
+        "sums": {"look": ["dirty_albums", "errors"]},
+        "template": "{albums} {albums:album|albums} scanned, {dirty_albums} dirty, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120}
+    },
+    "scan-library-art": {
+      "label": "Scan library art",
+      "symbol": "photo.badge.checkmark",
+      "group": "Library",
+      "subgroup": "Scan",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "scan-library-art", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^scanned (?P<scanned>\\d+) · skipped (?P<skipped>\\d+) · find would search (?P<find>\\d+) · errors (?P<errors>\\d+)$",
+        "sums": {"look": ["find", "errors"]},
+        "template": "{scanned} {scanned:album|albums} scanned, {find} need cover search, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120}
+    },
+    "identify-scan-library": {
+      "label": "Scan library identify",
+      "symbol": "magnifyingglass.circle",
+      "group": "Library",
+      "subgroup": "Identify",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "identify-scan-library", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^scanned (?P<scanned>\\d+) · identified (?P<identified>\\d+) · missing mbids (?P<missing_mbids>\\d+) · pending (?P<pending>\\d+) · skipped (?P<skipped>\\d+) · errors (?P<errors>\\d+)$",
+        "sums": {"look": ["missing_mbids", "pending", "errors"]},
+        "template": "{scanned} {scanned:album|albums} scanned, {missing_mbids} missing MBIDs, {pending} pending, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120}
+    },
+    "identify-find-library": {
+      "label": "Find library matches",
+      "symbol": "waveform.badge.magnifyingglass",
+      "group": "Library",
+      "subgroup": "Identify",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "identify-find-library", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^proposed (?P<proposed>\\d+) · auto-pick ready (?P<auto_pick_ready>\\d+) · already identified (?P<already_identified>\\d+) · nothing found (?P<nothing_found>\\d+) · failed (?P<failed>\\d+) · skipped done (?P<done>\\d+) · skipped linked (?P<linked>\\d+) · remaining (?P<remaining>\\d+) · stop (?P<stop>\\S+)$",
+        "sums": {"look": ["proposed", "failed", "remaining"]},
+        "template": "{proposed} proposed, {auto_pick_ready} auto-pick ready, {failed} failed, {remaining} remaining"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Search AcoustID/MusicBrainz for matches across the music library? This writes identification proposals only and does not modify MP3 files."
+    },
+    "review-identify-library": {
+      "label": "Review pending matches…",
+      "symbol": "checklist",
+      "group": "Library",
+      "subgroup": "Identify",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "review-identify-library", "{settings}"],
+      "timeout_seconds": 3600,
+      "summary": {
+        "pattern": "^identify review: applied (?P<applied>\\d+) · dismissed (?P<dismissed>\\d+) · remaining (?P<remaining>\\d+)$",
+        "sums": {"look": ["remaining"]},
+        "template": "{applied} applied, {dismissed} dismissed, {remaining} remaining"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 30}
+    },
+    "identify-auto-apply": {
+      "label": "Auto-apply clear matches",
+      "symbol": "checkmark.circle",
+      "group": "Library",
+      "subgroup": "Identify",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "identify-auto-apply", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^visited (?P<visited>\\d+) · skipped done (?P<done>\\d+) · skipped no proposal (?P<no_proposal>\\d+) · skipped ambiguous (?P<ambiguous>\\d+) · skipped linked (?P<linked>\\d+) · remaining (?P<remaining>\\d+) · stop (?P<stop>\\S+)$",
+        "sums": {"look": ["ambiguous", "remaining"]},
+        "template": "{visited} {visited:album|albums} visited, {ambiguous} ambiguous, {remaining} remaining"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Apply clear-winner MusicBrainz matches offline across the music library? Ambiguous proposals are left untouched for review."
+    },
+    "identify-restart-sweep": {
+      "label": "Restart identify sweep",
+      "symbol": "arrow.counterclockwise",
+      "group": "Library",
+      "subgroup": "Identify",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "identify-restart-sweep", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^proposed (?P<proposed>\\d+) · auto-pick ready (?P<auto_pick_ready>\\d+) · already identified (?P<already_identified>\\d+) · nothing found (?P<nothing_found>\\d+) · failed (?P<failed>\\d+) · skipped done (?P<done>\\d+) · skipped linked (?P<linked>\\d+) · remaining (?P<remaining>\\d+) · stop (?P<stop>\\S+)$",
+        "sums": {"look": ["proposed", "failed", "remaining"]},
+        "template": "{proposed} proposed, {auto_pick_ready} auto-pick ready, {failed} failed, {remaining} remaining"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Restart the identify sweep from the beginning across the music library? Prior identify sweep progress is reset and every album is checked again."
+    },
+    "health-scan-library": {
+      "label": "Library health scan",
+      "symbol": "stethoscope",
+      "group": "Library",
+      "subgroup": "Health",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "health-scan-library", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^albums (?P<albums>\\d+) · corrupt (?P<corrupt>\\d+) · fake320 (?P<fake320>\\d+) · gain (?P<gain>\\d+) · duplicates (?P<duplicates>\\d+) · genres (?P<genres>\\d+) · unmapped (?P<unmapped>\\d+)(?: · errors (?P<errors>\\d+))?$",
+        "sums": {"look": ["corrupt", "fake320", "gain", "duplicates", "unmapped", "errors"]},
+        "defaults": {"errors": "0"},
+        "template": "{albums} {albums:album|albums}, {corrupt} corrupt, {fake320} fake320, {gain} gain, {duplicates} dup, {unmapped} unmapped, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120}
+    },
+    "health-gain-library": {
+      "label": "Fix library gain",
+      "symbol": "waveform",
+      "group": "Library",
+      "subgroup": "Health",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "health-gain-library", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^changed (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)$",
+        "sums": {"look": ["errors"]},
+        "template": "{changed} changed, {unchanged} unchanged, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Apply clip-guarded MP3Gain album loudness across the music library? This may take a while."
+    },
+    "health-genres-library": {
+      "label": "Apply genre map to library",
+      "symbol": "tag.fill",
+      "group": "Library",
+      "subgroup": "Health",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "health-genres-library", "{settings}"],
+      "timeout_seconds": 14400,
+      "summary": {
+        "pattern": "^changed (?P<changed>\\d+) · unchanged (?P<unchanged>\\d+) · errors (?P<errors>\\d+)$",
+        "sums": {"look": ["errors"]},
+        "template": "{changed} changed, {unchanged} unchanged, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Rewrite matching genres across the music library using [genres.map] from rules.toml? Raw tag backups are saved for lossless undo."
+    },
+    "clear-library-backups": {
+      "label": "Clear library backups",
+      "symbol": "trash",
+      "group": "Library",
+      "subgroup": "Backups",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "clear-library-backups", "{settings}"],
+      "timeout_seconds": 3600,
+      "summary": {
+        "pattern": "^cleared (?P<cleared>\\d+) · refused (?P<refused>\\d+) · errors (?P<errors>\\d+)$",
+        "sums": {"look": ["refused", "errors"]},
+        "template": "{cleared} cleared, {refused} refused, {errors} {errors:error|errors}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 120},
+      "confirm": "Clear all tag, art, and identify backups across the entire music library? Undo and Fix album history across the entire library will be discarded."
+    },
+    "edit-rules": {
+      "label": "Edit rules",
+      "symbol": "slider.horizontal.3",
+      "scope": "global",
+      "command": ["{python}", "./dock.py", "--dispatch", "edit-rules"],
+      "timeout_seconds": 3600,
+      "summary": {
+        "pattern": "^rules: (?P<status>saved|unchanged)(?: · (?P<path>.+))?$",
+        "sums": {},
+        "template": "rules {status}"
+      },
+      "stop": {"signal": "SIGINT", "grace_seconds": 30}
+    }
+  },
+  "settings": [
+    {
+      "key": "library_path",
+      "label": "Music library folder",
+      "group": "Library",
+      "kind": "folder",
+      "args": {"option": "--library"},
+      "default_hint": "~/Music/Albums"
+    },
+    {
+      "key": "auto_tag_refresh",
+      "label": "Auto-refresh Music.app tags after writing tags or art",
+      "group": "Music.app",
+      "kind": "switch",
+      "args": {"flag": "--auto-tag-refresh"}
+    }
+  ],
+  "secrets": [
+    {
+      "id": "discogs_token",
+      "label": "Discogs API token",
+      "help": "Personal access token from discogs.com/settings/developers, saved under [discogs] in ~/.config/tagsmith/sources.toml (mode 0600).",
+      "target": "~/.config/tagsmith/sources.toml",
+      "format": "toml_key",
+      "section": "discogs",
+      "key": "token"
+    },
+    {
+      "id": "acoustid_api_key",
+      "label": "AcoustID API key",
+      "help": "Free application API key from acoustid.org/new-application, saved at the top level of ~/.config/tagsmith/sources.toml (mode 0600).",
+      "target": "~/.config/tagsmith/sources.toml",
+      "format": "toml_key",
+      "key": "acoustid_api_key"
+    }
+  ],
+  "toml_switches": [
+    {
+      "id": "source_apple",
+      "label": "Apple / iTunes",
+      "group": "Cover sources",
+      "help": "Search Apple Music / iTunes for album covers.",
+      "target": "~/.config/tagsmith/sources.toml",
+      "section": "apple",
+      "key": "enabled",
+      "default": true
+    },
+    {
+      "id": "source_caa",
+      "label": "MusicBrainz / Cover Art Archive",
+      "group": "Cover sources",
+      "help": "Search MusicBrainz / Cover Art Archive for album covers.",
+      "target": "~/.config/tagsmith/sources.toml",
+      "section": "cover_art_archive",
+      "key": "enabled",
+      "default": true
+    },
+    {
+      "id": "source_discogs",
+      "label": "Discogs",
+      "group": "Cover sources",
+      "help": "Search Discogs for album covers (requires a Discogs API token).",
+      "target": "~/.config/tagsmith/sources.toml",
+      "section": "discogs",
+      "key": "enabled",
+      "default": true
+    },
+    {
+      "id": "source_deezer",
+      "label": "Deezer",
+      "group": "Cover sources",
+      "help": "Search Deezer for album covers.",
+      "target": "~/.config/tagsmith/sources.toml",
+      "section": "deezer",
+      "key": "enabled",
+      "default": true
+    }
+  ],
+  "app": {
+    "display_name": "Tagsmith",
+    "icon": "./icon/app-icon.svg",
+    "small_icon": "./icon/app-icon-small.svg",
+    "menu_icon": "./icon/menu-icon.svg",
+    "help_line": "Also in Finder: right-click a folder, Quick Actions, Tagsmith: Fix album (switch it on once in Customize…)",
+    "cover": {
+      "files": ["folder.jpg", "folder.jpeg", "folder.png", "cover.jpg", "cover.jpeg", "cover.png", "front.jpg", "front.png"],
+      "embedded": true,
+      "row_thumbnail": true,
+      "show_on_finished": true,
+      "show_squareness": true
+    }
+  },
+  "record": {"pattern": "^backup: (?P<dir>\\.tagsmith(?:-art|-identify)?/[^/\\s]+)/", "file": "manifest.json"},
+  "tracks": {
+    "schema": {"field": "schema", "equals": 1},
+    "list": "tracks", "name": "path", "outcome": "after.status", "unreached": "after",
+    "details": [],
+    "changes": "after.changes", "run_notes": "notes",
+    "look_if_nonempty": [],
+    "outcomes": {"changed": "done", "unchanged": "quiet", "error": "look"},
+    "reasons": [{"path": "after", "text": "{error}"}]
+  }
+}

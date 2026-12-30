@@ -1,0 +1,31 @@
+schema = 1
+
+[fields]
+keep = [
+  "COMM:eng:MyNotes",
+  "TCOM",
+  "TXXX:MusicBrainz *",
+  "UFID:http://musicbrainz.org",
+]
+remove = ["TENC", "TSSE", "PRIV:*", "TXXX:Encoder"]
+
+[[fields.remove_if]]
+key = "COMM"
+pattern = "(?i)^ripped by "
+
+[characters]
+preset = "keys_only"
+compatibility = "fix"
+curly_quotes = "fix"
+dashes_ellipsis = "fix"
+invisible = "fix"
+accents = "fix"
+keep_values = []
+
+# Entry 1B: with this table present, every deterministic check fixes, while numbering,
+# one_album_one_value, and capitalization only report. Track renames are opt-in.
+[consistency]
+rename_tracks = true
+
+[capitalization]
+exceptions = ["H2O"]
